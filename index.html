@@ -130,28 +130,39 @@ function equipSkin(id){if(!state.ownedSkins.includes(id))return;state.skin=id;sa
 function buyUpgrade(id){let u=upgradeItems.find(x=>x.id===id);if(state.upgrades[id])return;if(state.coins<u.price){toast('Niet genoeg munten!');return}state.coins-=u.price;state.upgrades[id]=true;save();renderShop();toast(`${u.name} vrijgespeeld!`)}
 function resetProgress(){if(!confirm('Weet je zeker dat je al je munten, skins en voortgang wilt wissen?'))return;state={...defaultState,ownedSkins:['classic'],upgrades:{double:false,hints:false}};save();renderShop();toast('Voortgang gereset.')}
 
-// Grammar Run platform game
-const pc=$('platformCanvas'),ctx=pc.getContext('2d');let pGame={active:false,x:60,y:300,vx:0,vy:0,w:28,h:38,ground:false,coins:0,lives:3,level:1,keys:{},world:0,gate:false};
-const platformQuestions=[{q:'Choose the correct future:',a:['I will going','I will go','I goes'],c:1,ex:'After will, use the base verb: will go.'},{q:'Look at those clouds! It ___ rain.',a:['is going to','will have','going'],c:0,ex:'Visible evidence: be going to.'},{q:'The train ___ at 8 tomorrow.',a:['will leaves','leave','leaves'],c:2,ex:'Timetables use Present Simple.'},{q:'By Friday, I ___ my homework.',a:['will have finished','finish','am finish'],c:0,ex:'By + future time often uses Future Perfect.'}];
-let platforms=[{x:0,y:370,w:900,h:50},{x:180,y:300,w:150,h:18},{x:390,y:250,w:150,h:18},{x:610,y:300,w:140,h:18},{x:790,y:230,w:110,h:18}];let coinItems=[{x:220,y:265},{x:270,y:265},{x:430,y:215},{x:480,y:215},{x:660,y:265},{x:840,y:195}];
+// Grammar Run platform game — multi-level and shared coin wallet
+const pc=$('platformCanvas'),ctx=pc.getContext('2d');
+const platformQuestions=[
+{q:'Choose the correct future:',a:['I will going','I will go','I goes'],c:1,ex:'After will, use the base verb: will go.'},
+{q:'Look at those clouds! It ___ rain.',a:['is going to','will have','going'],c:0,ex:'Visible evidence: be going to.'},
+{q:'The train ___ at 8 tomorrow.',a:['will leaves','leave','leaves'],c:2,ex:'Timetables use Present Simple.'},
+{q:'By Friday, I ___ my homework.',a:['will have finished','finish','am finish'],c:0,ex:'By + future time often uses Future Perfect.'},
+{q:'Which is correct?',a:['The childrens toys','The childrens’ toys','The children’s toys'],c:2,ex:'Irregular plural children takes ’s.'},
+{q:'At this time tomorrow, I ___.',a:['will be sleeping','sleep','will slept'],c:0,ex:'Future Continuous: will be + -ing.'}
+];
+const levelMaps=[
+{platforms:[{x:0,y:370,w:900,h:50},{x:150,y:305,w:140,h:18},{x:350,y:250,w:145,h:18},{x:560,y:300,w:140,h:18},{x:760,y:230,w:140,h:18}],coins:[{x:190,y:270},{x:245,y:270},{x:390,y:215},{x:445,y:215},{x:600,y:265},{x:820,y:195}]},
+{platforms:[{x:0,y:370,w:900,h:50},{x:100,y:300,w:130,h:18},{x:280,y:230,w:130,h:18},{x:470,y:300,w:130,h:18},{x:650,y:220,w:130,h:18},{x:800,y:300,w:100,h:18}],coins:[{x:140,y:265},{x:320,y:195},{x:370,y:195},{x:520,y:265},{x:700,y:185},{x:850,y:265}]},
+{platforms:[{x:0,y:370,w:900,h:50},{x:180,y:290,w:130,h:18},{x:380,y:210,w:130,h:18},{x:580,y:290,w:130,h:18},{x:760,y:210,w:140,h:18}],coins:[{x:220,y:255},{x:260,y:255},{x:420,y:175},{x:470,y:175},{x:620,y:255},{x:830,y:175}]}
+];
+let pGame={active:false,x:60,y:320,vx:0,vy:0,w:28,h:38,ground:false,coins:0,lives:3,level:1,keys:{},};
+let platforms=levelMaps[0].platforms,coinItems=levelMaps[0].coins.map(c=>({...c,taken:false}));
+function loadPlatformLevel(){let m=levelMaps[(pGame.level-1)%levelMaps.length];platforms=m.platforms;coinItems=m.coins.map(c=>({...c,taken:false}));pGame.x=55;pGame.y=320;pGame.vx=0;pGame.vy=0;pGame.ground=false;}
 function startPlatformer(){showPage('platformer');platformStart()}
-function platformStart(){pGame={active:true,x:60,y:320,vx:0,vy:0,w:28,h:38,ground:false,coins:0,lives:3,level:1,keys:{},world:0,gate:false};coinItems=[{x:220,y:265},{x:270,y:265},{x:430,y:215},{x:480,y:215},{x:660,y:265},{x:840,y:195}];$('platformMessage').textContent='Verzamel coins en bereik de gouden poort!';drawPlatform()}
+function platformStart(){pGame={active:true,x:55,y:320,vx:0,vy:0,w:28,h:38,ground:false,coins:0,lives:3,level:1,keys:{}};loadPlatformLevel();$('platformMessage').textContent='Verzamel coins en bereik de gouden poort!';drawPlatform()}
 function platformJump(){if(pGame.active&&pGame.ground){pGame.vy=-12;pGame.ground=false}}
-function drawPlatform(){ctx.clearRect(0,0,pc.width,pc.height);let sky=ctx.createLinearGradient(0,0,0,420);sky.addColorStop(0,'#7bd5ff');sky.addColorStop(1,'#d6f6ff');ctx.fillStyle=sky;ctx.fillRect(0,0,900,420); // clouds
+function drawPlatform(){ctx.clearRect(0,0,pc.width,pc.height);let sky=ctx.createLinearGradient(0,0,0,420);sky.addColorStop(0,'#7bd5ff');sky.addColorStop(1,'#d6f6ff');ctx.fillStyle=sky;ctx.fillRect(0,0,900,420);
 for(let i=0;i<5;i++){let cx=100+i*190;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(cx,70,22,0,Math.PI*2);ctx.arc(cx+25,62,28,0,Math.PI*2);ctx.arc(cx+52,72,20,0,Math.PI*2);ctx.fill()}
-// distant hills
 ctx.fillStyle='#8bd48c';ctx.beginPath();ctx.moveTo(0,370);for(let x=0;x<=900;x+=100)ctx.lineTo(x,320+Math.sin(x/90)*28);ctx.lineTo(900,420);ctx.lineTo(0,420);ctx.fill();
 platforms.forEach(pl=>{ctx.fillStyle='#754c28';ctx.fillRect(pl.x,pl.y,pl.w,pl.h);ctx.fillStyle='#44b85c';ctx.fillRect(pl.x,pl.y,pl.w,7);ctx.fillStyle='#a66c38';for(let x=pl.x+12;x<pl.x+pl.w;x+=30)ctx.fillRect(x,pl.y+10,8,5)});
 coinItems.forEach(c=>{if(c.taken)return;ctx.fillStyle='#ffcf33';ctx.beginPath();ctx.ellipse(c.x,c.y,9,12,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff1a1';ctx.lineWidth=3;ctx.stroke()});
-// gate
 ctx.fillStyle='#b97bff';ctx.fillRect(850,170,26,60);ctx.fillStyle='#fff';ctx.font='24px sans-serif';ctx.fillText('★',853,207);
-// player pixel-ish hero
-ctx.fillStyle='#e64a37';ctx.fillRect(pGame.x+4,pGame.y,20,10);ctx.fillStyle='#ffd0a1';ctx.fillRect(pGame.x+6,pGame.y+10,18,13);ctx.fillStyle='#2256b8';ctx.fillRect(pGame.x+2,pGame.y+23,24,13);ctx.fillStyle='#56331d';ctx.fillRect(pGame.x+4,pGame.y+34,8,4);ctx.fillRect(pGame.x+18,pGame.y+34,8,4);ctx.fillStyle='#202030';ctx.fillRect(pGame.x+18,pGame.y+15,3,3);
+ctx.fillStyle='#e64a37';ctx.fillRect(pGame.x+4,pGame.y,20,10);ctx.fillStyle='#ffd0a1';ctx.fillRect(pGame.x+6,pGame.y+10,18,13);ctx.fillStyle='#2256b8';ctx.fillRect(pGame.x+2,pGame.y+23,26,13);ctx.fillStyle='#56331d';ctx.fillRect(pGame.x+4,pGame.y+34,8,4);ctx.fillRect(pGame.x+18,pGame.y+34,8,4);ctx.fillStyle='#202030';ctx.fillRect(pGame.x+18,pGame.y+15,3,3);
 $('platformCoins').textContent=pGame.coins;$('platformLives').textContent=pGame.lives;$('platformLevel').textContent=pGame.level;
 }
-function platformQuestion(){let q=platformQuestions[Math.floor(Math.random()*platformQuestions.length)];let pick=prompt(q.q+'\n\n1) '+q.a[0]+'\n2) '+q.a[1]+'\n3) '+q.a[2]+'\n\nTyp 1, 2 of 3');if(pick===String(q.c+1)){pGame.coins+=25;$('platformMessage').textContent='Correct! +25 coins. '+q.ex;pGame.level++;}else{$('platformMessage').textContent='Oeps! Het juiste antwoord was: '+q.a[q.c]+'. '+q.ex;pGame.lives--;if(pGame.lives<=0){pGame.active=false;$('platformMessage').textContent='Game over! Coins: '+pGame.coins+' — druk Start om opnieuw te spelen.'}}}
+function platformQuestion(){let q=platformQuestions[Math.floor(Math.random()*platformQuestions.length)];let pick=prompt(q.q+'\n\n1) '+q.a[0]+'\n2) '+q.a[1]+'\n3) '+q.a[2]+'\n\nTyp 1, 2 of 3');if(pick===String(q.c+1)){pGame.coins+=25;state.coins+=25;save();pGame.level++;if(pGame.level>levelMaps.length){pGame.active=false;$('platformMessage').textContent='🏆 Alle levels voltooid! Platform coins: '+pGame.coins+' — je verdiende ook '+(pGame.coins)+' coins in totaal!';}else{$('platformMessage').textContent='Correct! +25 coins. '+q.ex+' Level '+pGame.level+' unlocked!';loadPlatformLevel();}}else{pGame.lives--; $('platformMessage').textContent='Niet juist. '+q.ex+' — probeer de poort opnieuw.';if(pGame.lives<=0){pGame.active=false;$('platformMessage').textContent='Game over! Coins verzameld: '+pGame.coins+' — druk Start om opnieuw te spelen.'}else{pGame.x=55;pGame.y=320;pGame.vx=0;pGame.vy=0;}}}
 function platformTick(){if(!pGame.active)return;let k=pGame.keys;pGame.vx=(k.ArrowRight||k.d?4:0)-(k.ArrowLeft||k.a?4:0);if((k[' ']||k.ArrowUp||k.w)&&pGame.ground){pGame.vy=-12;pGame.ground=false}pGame.x+=pGame.vx;pGame.x=Math.max(0,Math.min(872,pGame.x));pGame.vy+=.55;pGame.y+=pGame.vy;pGame.ground=false;for(let pl of platforms){if(pGame.vy>=0&&pGame.x+pGame.w>pl.x&&pGame.x<pl.x+pl.w&&pGame.y+pGame.h>=pl.y&&pGame.y+pGame.h-pGame.vy<=pl.y){pGame.y=pl.y-pGame.h;pGame.vy=0;pGame.ground=true}}
-coinItems.forEach(c=>{if(!c.taken&&Math.abs(pGame.x+14-c.x)<20&&Math.abs(pGame.y+18-c.y)<24){c.taken=true;pGame.coins+=10}});if(pGame.x>820&&pGame.y<250){platformQuestion();pGame.x=60;pGame.y=320}drawPlatform()}
+coinItems.forEach(c=>{if(!c.taken&&pGame.x+ pGame.w>c.x-12&&pGame.x<c.x+12&&pGame.y+pGame.h>c.y-14&&pGame.y<c.y+14){c.taken=true;pGame.coins+=10;state.coins+=10;save();$('platformMessage').textContent='🪙 Coin verzameld! +10 coins toegevoegd aan je Shop-wallet.'}});if(pGame.x>820&&pGame.y<250){platformQuestion();}drawPlatform()}
 window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp',' '].includes(e.key))e.preventDefault();pGame.keys[e.key]=true;if(e.key===' '||e.key==='ArrowUp'||e.key==='w')platformJump()});window.addEventListener('keyup',e=>pGame.keys[e.key]=false);setInterval(platformTick,30);
 
 updateUI();renderShop();
